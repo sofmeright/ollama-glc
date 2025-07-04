@@ -36,7 +36,7 @@ spec:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
     OLLAMA_MODEL: "$[[ inputs.ollama_model ]]"
     OLLAMA_PROMPT: "$[[ inputs.ollama_prompt ]]"
-    OLLAMA_STREAM: "$[[ inputs.stream_output ]]"
+    OLLAMA_STREAM: "$[[ inputs.ollama_stream_output ]]"
   before_script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - preparing environment - Building an alpine image to query the Ollama API via curl"
