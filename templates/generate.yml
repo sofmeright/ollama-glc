@@ -47,11 +47,7 @@ spec:
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
     curl --location '${OLLAMA_URL}/api/generate' \
-        --data '{
-            "model": "${OLLAMA_MODEL}",
-            "prompt": "${OLLAMA_PROMPT}",
-            "stream": ${OLLAMA_STREAM}
-    }'
+        --data '{ "model": "${OLLAMA_MODEL}", "prompt": "${OLLAMA_PROMPT}", "stream": ${OLLAMA_STREAM} }'
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Ollama finished generating text, exiting... ✅"
     echo "---------------------------------------------------------------------------"
