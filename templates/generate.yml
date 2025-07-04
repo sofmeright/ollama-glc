@@ -46,6 +46,13 @@ spec:
   script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
+    if [[ "${OLLAMA_STREAM}" == "true" ]]; then
+        OLLAMA_STREAM=true
+      elif [[ "${OLLAMA_STREAM}" == "false" ]]; then
+        OLLAMA_STREAM=false
+      else
+        OLLAMA_STREAM=false
+      fi
     # curl "${OLLAMA_URL}/api/generate" \
       # -d "{{ '{' }} 'model': '${OLLAMA_MODEL}', 'prompt': '${OLLAMA_PROMPT}', 'stream': '${OLLAMA_STREAM}' {{ '}' }}"
     RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
