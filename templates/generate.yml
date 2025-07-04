@@ -1,8 +1,8 @@
-# This script was possible via ntfy documentation 
-# and also study of: https://sleeplessbeastie.eu/2024/03/18/how-to-utilize-ntfy-notifications-from-gitlab-pipelines/
-# Base component structure can be credited to https://www.youtube.com/watch?v=pwRWXCdbDVo
+# I referenced this link regarding the ollama rest API. Idk, it just worked. https://www.postman.com/postman-student-programs/ollama-api/documentation/suc47x8/ollama-rest-api
+# Also studied prior: https://sleeplessbeastie.eu/2024/03/18/how-to-utilize-ntfy-notifications-from-gitlab-pipelines/
+# Base component structure: https://www.youtube.com/watch?v=pwRWXCdbDVo
 # Suggested component description:
-# CI/CD component to provide ntfy web-push notifications as a stage within GitLab runs.
+# CI/CD component to provide text generation using the Ollama REST API as a stage within GitLab runs.
 ---
 spec:
   inputs:
