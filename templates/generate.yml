@@ -42,7 +42,7 @@ spec:
     echo "Ollama CI/CD Component 🤖 - preparing environment - Building an alpine image to query the Ollama API via curl"
     echo "---------------------------------------------------------------------------"
     echo "Installing dependencies [curl]..."
-    apk add --no-cache curl >/dev/null
+    apk add --no-cache curl jq >/dev/null
   script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
