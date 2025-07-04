@@ -53,6 +53,7 @@ spec:
       else
         OLLAMA_STREAM=false
       fi
+    echo "Warning: OLLAMA_STREAM is $OLLAMA_STREAM."
     # curl "${OLLAMA_URL}/api/generate" \
       # -d "{{ '{' }} 'model': '${OLLAMA_MODEL}', 'prompt': '${OLLAMA_PROMPT}', 'stream': '${OLLAMA_STREAM}' {{ '}' }}"
     RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
