@@ -41,16 +41,14 @@ spec:
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - preparing environment - Building an alpine image to query the Ollama API via curl"
     echo "---------------------------------------------------------------------------"
-    echo "Installing dependencies [curl]..."
+    echo "Installing dependencies [curl jq]..."
     apk add --no-cache curl jq >/dev/null
   script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
-    # curl "${OLLAMA_URL}/api/generate" \
-      # -d "{{ '{' }} 'model': '${OLLAMA_MODEL}', 'prompt': '${OLLAMA_PROMPT}', 'stream': '${OLLAMA_STREAM}' {{ '}' }}"
     RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
       -d "{\"model\": \"${OLLAMA_MODEL}\", \"prompt\": \"${OLLAMA_PROMPT}\", \"stream\": $OLLAMA_STREAM}" )
-    echo "LLM Response: $RESPONSE"  # For debugging
+    # echo "LLM Response: $RESPONSE"  # For debugging
     FORMATTED=$(echo "$RESPONSE" | jq -r '.response' | sed 's/\\n/\n/g' | sed 's/\\u0026/\&/g')
     echo -e "$FORMATTED"
     echo "---------------------------------------------------------------------------"
