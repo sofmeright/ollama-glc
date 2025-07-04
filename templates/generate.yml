@@ -14,7 +14,7 @@ spec:
       description: 'The name of the stage this components job will belong to..'
     ollama_url:
       default: 'http://glicynia:11434'
-      description: 'The base URL of the ollama instance that will be used to generate and print text to std out. (http://localhost:11434)'
+      description: 'The base URL of the ollama instance that will be used to generate and print text to stdout. (http://localhost:11434)'
     ollama_model:
       default: 'gemma3'
       description: 'The name and release tag of the model that should be used to generate text and is present on the ollama host. (gemma3:latest)'
