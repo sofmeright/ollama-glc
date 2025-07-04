@@ -51,6 +51,8 @@ spec:
     RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
       -d "{\"model\": \"${OLLAMA_MODEL}\", \"prompt\": \"${OLLAMA_PROMPT}\", \"stream\": $OLLAMA_STREAM}" )
     echo "LLM Response: $RESPONSE"  # For debugging
+    FORMATTED=$(echo "$RESPONSE" | jq -r '.response' | sed 's/\\n/\n/g' | sed 's/\\u0026/\&/g')
+    echo -e "$FORMATTED"
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Ollama finished generating text, exiting... ✅"
     echo "---------------------------------------------------------------------------"
