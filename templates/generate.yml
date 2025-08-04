@@ -30,7 +30,7 @@ spec:
 '$[[ inputs.as ]]':
   stage: '$[[ inputs.stage ]]'
   image:
-    name: alpine:latest
+    name: docker.jcr.pcfae.com/prplanit/stagefreight:latest
     entrypoint: [""]
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
@@ -41,8 +41,7 @@ spec:
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - preparing environment - Building an alpine image to query the Ollama API via curl"
     echo "---------------------------------------------------------------------------"
-    echo "Installing dependencies [curl jq]..."
-    apk add --no-cache curl jq >/dev/null
+    echo "Installing dependencies..."
   script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
