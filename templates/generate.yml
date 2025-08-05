@@ -14,8 +14,7 @@ spec:
       default: ollama-generate
     needs:
       description: 'The stages that the resulting job will be dependent on.'
-      default: []
-      type: array
+      default: ''
     stage:
       description: 'CI stage name for this job'
       default: ollama
