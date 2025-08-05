@@ -82,105 +82,69 @@ spec:
     if ! command -v jq &> /dev/null; then
       apk add --no-cache jq 2>/dev/null || echo "jq installation skipped"
     fi
-    
-    # Ensure artifacts directory exists
-    mkdir -p artifacts
   script: |
-    set -e  # Exit on any error
-    
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
     echo "---------------------------------------------------------------------------"
     
-    # Debug: Check if artifact file exists and show its size
-    if [ -f "artifacts/ansible-deployment-summary.txt" ]; then
-      echo "Artifact file found: $(wc -l < artifacts/ansible-deployment-summary.txt) lines, $(wc -c < artifacts/ansible-deployment-summary.txt) bytes"
-      echo "First 10 lines of artifact:"
-      head -n 10 artifacts/ansible-deployment-summary.txt || echo "Failed to read first 10 lines"
-    else
-      echo "Warning: artifacts/ansible-deployment-summary.txt not found"
-      ls -la artifacts/ || echo "artifacts directory not found"
-    fi
+    echo "For debug cat artifacts/ansible-deployment-summary.txt"
+    cat artifacts/ansible-deployment-summary.txt
 
     # Initialize the prompt with the base prompt
     FINAL_PROMPT="${OLLAMA_PROMPT}"
     
-    # Process artifacts if enabled
+          # Process artifacts if enabled
     if [ "${PROCESS_ARTIFACTS}" = "true" ]; then
       echo "Processing artifacts for context..."
       
-      # Initialize context file
-      rm -f context.tmp
-      touch context.tmp
+      # Create context from available artifact files
+      CONTEXT=""
       
       # Split artifact files by comma and process each
       IFS=',' read -ra FILES <<< "${ARTIFACT_CONTEXT_FILES}"
       for file in "${FILES[@]}"; do
         file=$(echo "$file" | xargs) # trim whitespace
-        echo "Processing file: '$file'"
-        
         if [ -f "$file" ]; then
           echo "Found artifact file: $file ($(wc -l < "$file") lines)"
-          
           case "$CONTEXT_STRATEGY" in
             "full")
               echo "=== $file (FULL) ===" >> context.tmp
-              cat "$file" >> context.tmp 2>/dev/null || echo "Error reading $file" >> context.tmp
+              cat "$file" >> context.tmp
               echo "" >> context.tmp
               ;;
             "lines")
-              if [ "$MAX_CONTEXT_LINES" -gt 0 ]; then
-                echo "=== $file (Last $MAX_CONTEXT_LINES lines) ===" >> context.tmp
-                tail -n "$MAX_CONTEXT_LINES" "$file" >> context.tmp 2>/dev/null || echo "Error reading $file" >> context.tmp
-              else
-                echo "=== $file (FULL - no line limit) ===" >> context.tmp
-                cat "$file" >> context.tmp 2>/dev/null || echo "Error reading $file" >> context.tmp
-              fi
+              echo "=== $file (Last $MAX_CONTEXT_LINES lines) ===" >> context.tmp
+              tail -n "$MAX_CONTEXT_LINES" "$file" >> context.tmp
               echo "" >> context.tmp
               ;;
             "smart"|*)
               case "$file" in
                 *ansible-deployment-summary.txt)
                   echo "=== Ansible Deployment Analysis ===" >> context.tmp
-                  
-                  # Smart extraction for Ansible logs
-                  echo "--- Deployment Summary ---" >> context.tmp
-                  if grep -E "^(Project|Branch|Pipeline|Deployment Status|Exit Code|Timestamp)" "$file" >/dev/null 2>&1; then
-                    grep -E "^(Project|Branch|Pipeline|Deployment Status|Exit Code|Timestamp)" "$file" >> context.tmp 2>/dev/null || true
-                  fi
+                  # Smart extraction logic here...
+                  echo "--- Deployment Start ---" >> context.tmp
+                  head -n 20 "$file" >> context.tmp
                   echo "" >> context.tmp
                   
-                  # Extract key deployment information
-                  if grep -i "PLAY RECAP" "$file" >/dev/null 2>&1; then
-                    echo "--- Deployment Results ---" >> context.tmp
-                    sed -n '/PLAY RECAP/,$p' "$file" | head -n 20 >> context.tmp 2>/dev/null || true
-                    echo "" >> context.tmp
-                  fi
-                  
-                  # Look for any errors or failures
-                  if grep -iE "(error|fail|fatal|unreachable.*[1-9]|failed.*[1-9])" "$file" >/dev/null 2>&1; then
+                  if grep -i "error\|fail\|fatal" "$file" > /dev/null; then
                     echo "--- Errors/Failures Found ---" >> context.tmp
-                    grep -iE "(error|fail|fatal|unreachable.*[1-9]|failed.*[1-9])" "$file" | head -n 10 >> context.tmp 2>/dev/null || true
+                    grep -i "error\|fail\|fatal" "$file" | tail -n 20 >> context.tmp
                     echo "" >> context.tmp
                   fi
                   
-                  # Look for warnings
-                  if grep -iE "(warn|warning)" "$file" >/dev/null 2>&1; then
+                  if grep -i "warn\|warning" "$file" > /dev/null; then
                     echo "--- Warnings Found ---" >> context.tmp
-                    grep -iE "(warn|warning)" "$file" | head -n 5 >> context.tmp 2>/dev/null || true
+                    grep -i "warn\|warning" "$file" | tail -n 10 >> context.tmp
                     echo "" >> context.tmp
                   fi
                   
-                  # Extract stack information if present
-                  if grep -E "(stacks_declared_json|stacks_active_json|stacks_missing)" "$file" >/dev/null 2>&1; then
-                    echo "--- Stack Information ---" >> context.tmp
-                    grep -A 20 -E "(stacks_declared_json|stacks_active_json|stacks_missing)" "$file" | head -n 50 >> context.tmp 2>/dev/null || true
-                    echo "" >> context.tmp
-                  fi
+                  echo "--- Deployment End ---" >> context.tmp
+                  tail -n 30 "$file" >> context.tmp
+                  echo "" >> context.tmp
                   ;;
                 *)
                   echo "=== $file ===" >> context.tmp
-                  cat "$file" >> context.tmp 2>/dev/null || echo "Error reading $file" >> context.tmp
+                  cat "$file" >> context.tmp
                   echo "" >> context.tmp
                   ;;
               esac
@@ -188,111 +152,54 @@ spec:
           esac
         else
           echo "Artifact file not found: $file"
-          echo "Available files in artifacts/:"
-          ls -la artifacts/ 2>/dev/null || echo "No artifacts directory"
         fi
       done
       
-      if [ -f "context.tmp" ] && [ -s "context.tmp" ]; then
+      if [ -f "context.tmp" ]; then
         CONTEXT=$(cat context.tmp)
-        CONTEXT_SIZE=${#CONTEXT}
-        echo "Context generated: $CONTEXT_SIZE characters"
-        
-        # Limit context size to prevent API issues (adjust as needed)
-        MAX_CONTEXT_SIZE=8000
-        if [ "$CONTEXT_SIZE" -gt "$MAX_CONTEXT_SIZE" ]; then
-          echo "Context too large ($CONTEXT_SIZE chars), truncating to $MAX_CONTEXT_SIZE chars"
-          CONTEXT=$(echo "$CONTEXT" | head -c "$MAX_CONTEXT_SIZE")
-          CONTEXT="${CONTEXT}... [truncated]"
-        fi
-        
-        # Escape the context properly for JSON
-        ESCAPED_CONTEXT=$(echo "$CONTEXT" | sed 's/\\/\\\\/g' | sed 's/"/\\"/g' | sed ':a;N;$!ba;s/\n/\\n/g')
-        
         # Append context to the original prompt
         FINAL_PROMPT="${OLLAMA_PROMPT}
 
     DEPLOYMENT CONTEXT:
     ${CONTEXT}
 
-    Based on the above deployment context, please provide your analysis."
-        
-        echo "Final prompt size: ${#FINAL_PROMPT} characters"
+    Based on the above context, please provide your analysis."
+        echo "Context added to prompt (${#CONTEXT} characters)"
       else
-        echo "No artifact context found or context file empty, using original prompt"
+        echo "No artifact context found, using original prompt"
       fi
     fi
     
     echo "---------------------------------------------------------------------------"
-    echo "Sending request to Ollama..."
-    echo "URL: ${OLLAMA_URL}/api/generate"
-    echo "Model: ${OLLAMA_MODEL}"
-    echo "Stream: ${OLLAMA_STREAM}"
+    echo "Sending full context to Ollama (${#FINAL_PROMPT} characters total)"
     echo "---------------------------------------------------------------------------"
     
-    # Create the JSON payload properly
-    JSON_PAYLOAD=$(jq -n \
-      --arg model "$OLLAMA_MODEL" \
-      --arg prompt "$FINAL_PROMPT" \
-      --argjson stream "$OLLAMA_STREAM" \
-      '{model: $model, prompt: $prompt, stream: $stream}')
+    # Make the API call
+    RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
+      -d "{\"model\": \"${OLLAMA_MODEL}\", \"prompt\": $(echo "$FINAL_PROMPT" | jq -Rs .), \"stream\": $OLLAMA_STREAM}" )
     
-    echo "JSON payload size: ${#JSON_PAYLOAD} bytes"
-    
-    # Make the API call with better error handling
-    echo "Making API call..."
-    HTTP_CODE=$(curl -s -w "%{http_code}" -o response.tmp "${OLLAMA_URL}/api/generate" \
-      -H "Content-Type: application/json" \
-      -d "$JSON_PAYLOAD")
-    
-    echo "HTTP response code: $HTTP_CODE"
-    
-    if [ "$HTTP_CODE" != "200" ]; then
-      echo "Error: HTTP $HTTP_CODE response from Ollama API"
-      echo "Response:"
-      cat response.tmp 2>/dev/null || echo "No response content"
-      exit 1
-    fi
-    
-    # Read the response
-    RESPONSE=$(cat response.tmp)
-    
-    # Check if the response is valid JSON
-    if ! echo "$RESPONSE" | jq . >/dev/null 2>&1; then
-      echo "Error: Invalid JSON response from Ollama API"
+    # Check if the response is valid
+    if [ -z "$RESPONSE" ] || echo "$RESPONSE" | jq -e .error > /dev/null 2>&1; then
+      echo "Error: Invalid response from Ollama API"
       echo "Response: $RESPONSE"
-      exit 1
-    fi
-    
-    # Check for API errors
-    if echo "$RESPONSE" | jq -e .error >/dev/null 2>&1; then
-      echo "Error from Ollama API:"
-      echo "$RESPONSE" | jq -r '.error'
       exit 1
     fi
     
     # Extract and format the response
-    if echo "$RESPONSE" | jq -e .response >/dev/null 2>&1; then
-      FORMATTED=$(echo "$RESPONSE" | jq -r '.response')
-      
-      # Save the analysis
-      echo "$FORMATTED" > artifacts/ollama-analysis.txt
-      
-      echo "---------------------------------------------------------------------------"
-      echo "Generated Response:"
-      echo "$FORMATTED"
-      echo "---------------------------------------------------------------------------"
-      echo "Ollama CI/CD Component 🤖 - Success! ✅"
-      echo "Analysis saved to artifacts/ollama-analysis.txt"
-    else
-      echo "Error: No 'response' field in API response"
-      echo "Response: $RESPONSE"
-      exit 1
-    fi
+    FORMATTED=$(echo "$RESPONSE" | jq -r '.response' | sed 's/\\n/\n/g' | sed 's/\\u0026/\&/g')
     
+    # Save ONLY the final summary for ntfy
+    echo "$FORMATTED" > artifacts/ollama-analysis.txt
+    
+    echo "---------------------------------------------------------------------------"
+    echo "Generated Response:"
+    echo -e "$FORMATTED"
+    echo "---------------------------------------------------------------------------"
+    echo "Ollama CI/CD Component 🤖 - generating text - Ollama finished generating text, exiting... ✅"
+    echo "Analysis saved to artifacts/ollama-analysis.txt"
     echo "---------------------------------------------------------------------------"
     
     # Clean up temporary files
-    rm -f context.tmp response.tmp
+    rm -f context.tmp
   rules:
     - if: '$CI_COMMIT_REF_NAME == "main" || $CI_COMMIT_REF_NAME == "dev"'
