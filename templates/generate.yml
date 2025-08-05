@@ -4,18 +4,21 @@ spec:
   inputs:
     # input_section_name- Job Configuration
     # input_section_desc- Basic CI/CD job settings
-    job:
-      description: 'GitLab CI/CD job name'
-      default: ollama-generate
-    stage:
-      description: 'CI stage name for this job'
-      default: ollama
     artifacts:
       description: 'Array of paths to preserve as CI/CD artifacts'
       type: array
       default: 
         - "artifacts/ansible-deployment-summary.txt"
         - "artifacts/ollama-analysis.txt"
+    job:
+      description: 'GitLab CI/CD job name'
+      default: ollama-generate
+    needs:
+      description: 'The stages that the resulting job will be dependent on.'
+      default: ''
+    stage:
+      description: 'CI stage name for this job'
+      default: ollama
     # input_section_name- Ollama Settings
     # input_section_desc- Configuration for Ollama instance and model
     ollama_url:
@@ -58,6 +61,7 @@ spec:
   artifacts:
     when: always
     paths: $[[ inputs.artifacts ]]
+  needs: $[[ inputs.needs ]]
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
     OLLAMA_MODEL: "$[[ inputs.ollama_model ]]"
