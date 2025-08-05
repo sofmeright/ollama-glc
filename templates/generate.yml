@@ -61,7 +61,9 @@ spec:
   artifacts:
     when: always
     paths: '$[[ inputs.artifacts ]]'
-  needs: '$[[ inputs.needs ]]'
+  needs: 
+    - job: '$[[ inputs.needs ]]'
+      artifacts: true
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
     OLLAMA_MODEL: "$[[ inputs.ollama_model ]]"
