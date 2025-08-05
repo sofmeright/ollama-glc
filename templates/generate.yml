@@ -61,8 +61,8 @@ spec:
     entrypoint: [""]
   artifacts:
     when: always
-    paths: $[[ inputs.artifacts ]]
-  needs: $[[ inputs.needs ]]
+    paths: '$[[ inputs.artifacts ]]'
+  needs: '$[[ inputs.needs ]]'
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
     OLLAMA_MODEL: "$[[ inputs.ollama_model ]]"
