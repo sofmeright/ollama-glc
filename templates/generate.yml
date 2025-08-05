@@ -10,6 +10,11 @@ spec:
     stage:
       description: 'CI stage name for this job'
       default: ollama
+    artifacts:
+      description: 'Array of paths to preserve as CI/CD artifacts'
+      type: array
+      default: 
+        - "deployment-summary.txt"
     # input_section_name- Ollama Settings
     # input_section_desc- Configuration for Ollama instance and model
     ollama_url:
@@ -24,6 +29,23 @@ spec:
     ollama_stream_output:
       description: 'Stream output true or wait for completion false'
       default: "false"
+    # input_section_name- Artifact Processing
+    # input_section_desc- Settings for processing input artifacts from previous jobs
+    input_artifacts_job:
+      description: 'Name of the job whose artifacts to process (e.g., ansible-deploy)'
+      default: ''
+    process_artifacts:
+      description: 'Whether to process artifacts from previous jobs'
+      default: "false"
+    artifact_context_files:
+      description: 'Comma-separated list of artifact files to include in context'
+      default: 'ansible-full-output.txt'
+    context_strategy:
+      description: 'How to handle large contexts: full, smart, or lines'
+      default: 'smart'
+    max_context_lines:
+      description: 'Maximum lines to send (0 = no limit, only used with lines strategy)'
+      default: 500
 
 ---
 
@@ -32,32 +54,143 @@ spec:
   image:
     name: docker.jcr.pcfae.com/prplanit/stagefreight:latest
     entrypoint: [""]
+  artifacts:
+    when: always
+    paths: $[[ inputs.artifacts ]]
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
     OLLAMA_MODEL: "$[[ inputs.ollama_model ]]"
     OLLAMA_PROMPT: "$[[ inputs.ollama_prompt ]]"
     OLLAMA_STREAM: "$[[ inputs.ollama_stream_output ]]"
+    PROCESS_ARTIFACTS: "$[[ inputs.process_artifacts ]]"
+    CONTEXT_STRATEGY: "$[[ inputs.context_strategy ]]"
+    MAX_CONTEXT_LINES: "$[[ inputs.max_context_lines ]]"
+    ARTIFACT_CONTEXT_FILES: "$[[ inputs.artifact_context_files ]]"
   before_script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - preparing environment - Building an alpine image to query the Ollama API via curl"
     echo "---------------------------------------------------------------------------"
     echo "Installing dependencies..."
+    
+    # Install jq if not available
+    if ! command -v jq &> /dev/null; then
+      apk add --no-cache jq 2>/dev/null || echo "jq installation skipped"
+    fi
   script: |
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
-    RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
-      -d "{\"model\": \"${OLLAMA_MODEL}\", \"prompt\": \"${OLLAMA_PROMPT}\", \"stream\": $OLLAMA_STREAM}" )
-    FORMATTED=$(echo "$RESPONSE" | jq -r '.response' | sed 's/\\n/\n/g' | sed 's/\\u0026/\&/g')
     echo "---------------------------------------------------------------------------"
-    echo "Prompt:"
-    echo "${OLLAMA_PROMPT}"
+    
+    # Initialize the prompt with the base prompt
+    FINAL_PROMPT="${OLLAMA_PROMPT}"
+    
+          # Process artifacts if enabled
+    if [ "${PROCESS_ARTIFACTS}" = "true" ]; then
+      echo "Processing artifacts for context..."
+      
+      # Create context from available artifact files
+      CONTEXT=""
+      
+      # Split artifact files by comma and process each
+      IFS=',' read -ra FILES <<< "${ARTIFACT_CONTEXT_FILES}"
+      for file in "${FILES[@]}"; do
+        file=$(echo "$file" | xargs) # trim whitespace
+        if [ -f "$file" ]; then
+          echo "Found artifact file: $file ($(wc -l < "$file") lines)"
+          case "$CONTEXT_STRATEGY" in
+            "full")
+              echo "=== $file (FULL) ===" >> context.tmp
+              cat "$file" >> context.tmp
+              echo "" >> context.tmp
+              ;;
+            "lines")
+              echo "=== $file (Last $MAX_CONTEXT_LINES lines) ===" >> context.tmp
+              tail -n "$MAX_CONTEXT_LINES" "$file" >> context.tmp
+              echo "" >> context.tmp
+              ;;
+            "smart"|*)
+              case "$file" in
+                *ansible-full-output.txt)
+                  echo "=== Ansible Deployment Analysis ===" >> context.tmp
+                  # Smart extraction logic here...
+                  echo "--- Deployment Start ---" >> context.tmp
+                  head -n 20 "$file" >> context.tmp
+                  echo "" >> context.tmp
+                  
+                  if grep -i "error\|fail\|fatal" "$file" > /dev/null; then
+                    echo "--- Errors/Failures Found ---" >> context.tmp
+                    grep -i "error\|fail\|fatal" "$file" | tail -n 20 >> context.tmp
+                    echo "" >> context.tmp
+                  fi
+                  
+                  if grep -i "warn\|warning" "$file" > /dev/null; then
+                    echo "--- Warnings Found ---" >> context.tmp
+                    grep -i "warn\|warning" "$file" | tail -n 10 >> context.tmp
+                    echo "" >> context.tmp
+                  fi
+                  
+                  echo "--- Deployment End ---" >> context.tmp
+                  tail -n 30 "$file" >> context.tmp
+                  echo "" >> context.tmp
+                  ;;
+                *)
+                  echo "=== $file ===" >> context.tmp
+                  cat "$file" >> context.tmp
+                  echo "" >> context.tmp
+                  ;;
+              esac
+              ;;
+          esac
+        else
+          echo "Artifact file not found: $file"
+        fi
+      done
+      
+      if [ -f "context.tmp" ]; then
+        CONTEXT=$(cat context.tmp)
+        # Append context to the original prompt
+        FINAL_PROMPT="${OLLAMA_PROMPT}
+
+    DEPLOYMENT CONTEXT:
+    ${CONTEXT}
+
+    Based on the above context, please provide your analysis."
+        echo "Context added to prompt (${#CONTEXT} characters)"
+      else
+        echo "No artifact context found, using original prompt"
+      fi
+    fi
+    
+    echo "---------------------------------------------------------------------------"
+    echo "Sending full context to Ollama (${#FINAL_PROMPT} characters total)"
+    echo "---------------------------------------------------------------------------"
+    
+    # Make the API call
+    RESPONSE=$(curl -s "${OLLAMA_URL}/api/generate" \
+      -d "{\"model\": \"${OLLAMA_MODEL}\", \"prompt\": $(echo "$FINAL_PROMPT" | jq -Rs .), \"stream\": $OLLAMA_STREAM}" )
+    
+    # Check if the response is valid
+    if [ -z "$RESPONSE" ] || echo "$RESPONSE" | jq -e .error > /dev/null 2>&1; then
+      echo "Error: Invalid response from Ollama API"
+      echo "Response: $RESPONSE"
+      exit 1
+    fi
+    
+    # Extract and format the response
+    FORMATTED=$(echo "$RESPONSE" | jq -r '.response' | sed 's/\\n/\n/g' | sed 's/\\u0026/\&/g')
+    
+    # Save ONLY the final summary for ntfy
+    echo "$FORMATTED" > deployment-summary.txt
+    
     echo "---------------------------------------------------------------------------"
     echo "Generated Response:"
     echo -e "$FORMATTED"
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Ollama finished generating text, exiting... ✅"
+    echo "Analysis saved to ollama-analysis.txt"
     echo "---------------------------------------------------------------------------"
+    
+    # Clean up temporary files
+    rm -f context.tmp
   rules:
-    - if: '$CI_COMMIT_REF_NAME == "main"'
-      #changes:
-        #- '$[[ inputs.root_dir ]]/$[[ inputs.project_file ]]'
+    - if: '$CI_COMMIT_REF_NAME == "main" || $CI_COMMIT_REF_NAME == "dev"'
