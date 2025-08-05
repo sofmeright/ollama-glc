@@ -87,6 +87,9 @@ spec:
     echo "Ollama CI/CD Component 🤖 - generating text - Now querying the Ollama API with the specified prompt"
     echo "---------------------------------------------------------------------------"
     
+    echo "For debug cat artifacts/ansible-deployment-summary.txt"
+    cat artifacts/ansible-deployment-summary.txt
+
     # Initialize the prompt with the base prompt
     FINAL_PROMPT="${OLLAMA_PROMPT}"
     
