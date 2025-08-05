@@ -116,7 +116,7 @@ spec:
               ;;
             "smart"|*)
               case "$file" in
-                *ansible-full-output.txt)
+                *ansible-deployment-summary.txt)
                   echo "=== Ansible Deployment Analysis ===" >> context.tmp
                   # Smart extraction logic here...
                   echo "--- Deployment Start ---" >> context.tmp
