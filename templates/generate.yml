@@ -7,9 +7,7 @@ spec:
     artifacts:
       description: 'Array of paths to preserve as CI/CD artifacts'
       type: array
-      default: 
-        - "artifacts/ansible-deployment-summary.txt"
-        - "artifacts/ollama-analysis.txt"
+      default: ['artifacts/ansible-deployment-summary.txt', 'artifacts/ollama-analysis.txt']
     job:
       description: 'GitLab CI/CD job name'
       default: ollama-generate
@@ -61,7 +59,7 @@ spec:
     entrypoint: [""]
   artifacts:
     when: always
-    paths: '$[[ inputs.artifacts ]]'
+    paths: $[[ inputs.artifacts ]]
   needs: '$[[ inputs.needs ]]'
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
