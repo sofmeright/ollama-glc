@@ -7,7 +7,8 @@ spec:
     artifacts:
       description: 'Array of paths to preserve as CI/CD artifacts'
       type: array
-      default: ['artifacts/']
+      default:
+        - artifacts/
     job:
       description: 'GitLab CI/CD job name'
       default: ollama-generate
