@@ -14,7 +14,8 @@ spec:
       description: 'Array of paths to preserve as CI/CD artifacts'
       type: array
       default: 
-        - "deployment-summary.txt"
+        - "artifacts/ansible-deployment-summary.txt"
+        - "artifacts/ollama-analysis.txt"
     # input_section_name- Ollama Settings
     # input_section_desc- Configuration for Ollama instance and model
     ollama_url:
@@ -39,7 +40,7 @@ spec:
       default: "false"
     artifact_context_files:
       description: 'Comma-separated list of artifact files to include in context'
-      default: 'ansible-full-output.txt'
+      default: 'artifacts/ansible-deployment-summary.txt'
     context_strategy:
       description: 'How to handle large contexts: full, smart, or lines'
       default: 'smart'
@@ -180,14 +181,14 @@ spec:
     FORMATTED=$(echo "$RESPONSE" | jq -r '.response' | sed 's/\\n/\n/g' | sed 's/\\u0026/\&/g')
     
     # Save ONLY the final summary for ntfy
-    echo "$FORMATTED" > deployment-summary.txt
+    echo "$FORMATTED" > artifacts/ollama-analysis.txt
     
     echo "---------------------------------------------------------------------------"
     echo "Generated Response:"
     echo -e "$FORMATTED"
     echo "---------------------------------------------------------------------------"
     echo "Ollama CI/CD Component 🤖 - generating text - Ollama finished generating text, exiting... ✅"
-    echo "Analysis saved to ollama-analysis.txt"
+    echo "Analysis saved to artifacts/ollama-analysis.txt"
     echo "---------------------------------------------------------------------------"
     
     # Clean up temporary files
