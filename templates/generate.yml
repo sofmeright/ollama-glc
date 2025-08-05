@@ -59,7 +59,7 @@ spec:
     entrypoint: [""]
   artifacts:
     when: always
-    paths: $[[ inputs.artifacts ]]
+    paths: '$[[ inputs.artifacts ]]'
   needs: '$[[ inputs.needs ]]'
   variables:
     OLLAMA_URL: "$[[ inputs.ollama_url ]]"
